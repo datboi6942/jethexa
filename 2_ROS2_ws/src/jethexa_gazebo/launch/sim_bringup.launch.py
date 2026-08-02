@@ -106,7 +106,7 @@ def generate_launch_description():
     joint_state_spawner = Node(
         package='controller_manager',
         executable='spawner',
-        arguments=['joint_state_broadcaster', '--switch-timeout', '60', '--controller-manager', '/controller_manager'],
+        arguments=['joint_state_broadcaster', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
         emulate_tty=True,
         output='both',
     )
@@ -114,7 +114,7 @@ def generate_launch_description():
     jtc_spawner = Node(
         package='controller_manager',
         executable='spawner',
-        arguments=['joint_trajectory_controller', '--switch-timeout', '60', '--controller-manager', '/controller_manager'],
+        arguments=['joint_trajectory_controller', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
         emulate_tty=True,
         output='both',
     )
