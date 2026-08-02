@@ -1,0 +1,9 @@
+# 2_ROS2_ws build artifacts
+2_ROS2_ws/build/
+2_ROS2_ws/install/
+2_ROS2_ws/log/
+2_ROS2_ws/core.*
+
+# Python
+__pycache__/
+*.pyc

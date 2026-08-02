@@ -1,0 +1,72 @@
+version: "3.8"
+
+x-jethexa-base: &jethexa-base
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: jethexa-ros2:humble
+  volumes:
+    - .:/ws:rw
+    - /tmp/.X11-unix:/tmp/.X11-unix:ro
+    - /etc/localtime:/etc/localtime:ro
+  environment:
+    - DISPLAY=${DISPLAY:-:0}
+    - QT_X11_NO_MITSHM=1
+    - IGN_GAZEBO_RESOURCE_PATH=/ws/install:/usr/share/ignition/ignition-gazebo6
+  network_mode: host
+  tty: true
+
+services:
+  dev:
+    <<: *jethexa-base
+    profiles: ["dev"]
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - LIBGL_ALWAYS_SOFTWARE=1
+      - QT_X11_NO_MITSHM=1
+      - IGN_GAZEBO_RESOURCE_PATH=/ws/install:/usr/share/ignition/ignition-gazebo6
+    command: bash
+
+  sim:
+    <<: *jethexa-base
+    profiles: ["sim"]
+    command: >
+      bash -c "
+        cd /ws && colcon build --symlink-install &&
+        source install/setup.bash &&
+        ros2 launch jethexa_gazebo sim_bringup.launch.py headless:=true
+      "
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - LIBGL_ALWAYS_SOFTWARE=1
+      - QT_X11_NO_MITSHM=1
+      - IGN_GAZEBO_RESOURCE_PATH=/ws/install:/usr/share/ignition/ignition-gazebo6
+
+  sim-gui:
+    <<: *jethexa-base
+    profiles: ["sim-gui"]
+    command: >
+      bash -c "
+        cd /ws && colcon build --symlink-install &&
+        source install/setup.bash &&
+        ros2 launch jethexa_gazebo sim_bringup.launch.py headless:=false rviz:=true
+      "
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - QT_X11_NO_MITSHM=1
+      - IGN_GAZEBO_RESOURCE_PATH=/ws/install:/usr/share/ignition/ignition-gazebo6
+
+  rviz:
+    <<: *jethexa-base
+    profiles: ["rviz"]
+    command: >
+      bash -c "
+        cd /ws && colcon build --symlink-install &&
+        source install/setup.bash &&
+        ros2 launch jethexa_gazebo sim_bringup.launch.py headless:=true rviz:=true
+      "
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - LIBGL_ALWAYS_SOFTWARE=1
+      - QT_X11_NO_MITSHM=1
+      - IGN_GAZEBO_RESOURCE_PATH=/ws/install:/usr/share/ignition/ignition-gazebo6

@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <xacro:macro name="jethexa_ros2_control" params="name prefix">
+        <gazebo>
+            <plugin name="ign_ros2_control::IgnitionROS2ControlPlugin" filename="libign_ros2_control-system.so">
+                <parameters>$(find jethexa_description)/config/jethexa_controllers.yaml</parameters>
+            </plugin>
+        </gazebo>
+
+        <ros2_control name="${name}" type="system">
+            <hardware>
+                <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+            </hardware>
+
+            <xacro:macro name="ros2_control_joint" params="joint_name">
+                <joint name="${joint_name}">
+                    <command_interface name="position"/>
+                    <state_interface name="position"/>
+                    <state_interface name="velocity"/>
+                </joint>
+            </xacro:macro>
+
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LF"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LF"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LF"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LM"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LM"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LM"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LR"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LR"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LR"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RF"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RF"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RF"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RM"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RM"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RM"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RR"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RR"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RR"/>
+        </ros2_control>
+    </xacro:macro>
+</robot>

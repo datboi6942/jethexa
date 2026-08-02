@@ -1,0 +1,62 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    use_sim_time: true
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    joint_trajectory_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+joint_state_broadcaster:
+  ros__parameters:
+    use_sim_time: true
+    joints:
+      - coxa_joint_LF
+      - femur_joint_LF
+      - tibia_joint_LF
+      - coxa_joint_LM
+      - femur_joint_LM
+      - tibia_joint_LM
+      - coxa_joint_LR
+      - femur_joint_LR
+      - tibia_joint_LR
+      - coxa_joint_RF
+      - femur_joint_RF
+      - tibia_joint_RF
+      - coxa_joint_RM
+      - femur_joint_RM
+      - tibia_joint_RM
+      - coxa_joint_RR
+      - femur_joint_RR
+      - tibia_joint_RR
+
+joint_trajectory_controller:
+  ros__parameters:
+    joints:
+      - coxa_joint_LF
+      - femur_joint_LF
+      - tibia_joint_LF
+      - coxa_joint_LM
+      - femur_joint_LM
+      - tibia_joint_LM
+      - coxa_joint_LR
+      - femur_joint_LR
+      - tibia_joint_LR
+      - coxa_joint_RF
+      - femur_joint_RF
+      - tibia_joint_RF
+      - coxa_joint_RM
+      - femur_joint_RM
+      - tibia_joint_RM
+      - coxa_joint_RR
+      - femur_joint_RR
+      - tibia_joint_RR
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
+    allow_partial_joints_goal: true
+    open_loop_control: true

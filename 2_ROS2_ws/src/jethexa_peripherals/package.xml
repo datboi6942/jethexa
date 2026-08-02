@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>jethexa_peripherals</name>
+  <version>0.0.0</version>
+  <description>JetHexa peripheral nodes: joystick, OLED display, RGB ring, battery alarm</description>
+  <maintainer email="hiwonder@todo.todo">hiwonder</maintainer>
+  <license>TODO</license>
+
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>jethexa_controller</depend>
+  <depend>jethexa_sdk</depend>
+  <depend>vision_utils</depend>
+  <depend>python3-pygame</depend>
+  <depend>python3-pil</depend>
+  <depend>python3-numpy</depend>
+  <depend>python3-psutil</depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
