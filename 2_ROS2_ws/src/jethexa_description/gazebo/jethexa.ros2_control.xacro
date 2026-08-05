@@ -10,34 +10,37 @@
         <ros2_control name="${name}" type="system">
             <hardware>
                 <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+                <param name="position_proportional_gain">1.0</param>
             </hardware>
 
-            <xacro:macro name="ros2_control_joint" params="joint_name">
+            <xacro:macro name="ros2_control_joint" params="joint_name initial">
                 <joint name="${joint_name}">
                     <command_interface name="position"/>
-                    <state_interface name="position"/>
+                    <state_interface name="position">
+                        <param name="initial_value">${initial}</param>
+                    </state_interface>
                     <state_interface name="velocity"/>
                 </joint>
             </xacro:macro>
 
-            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LF"/>
-            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LF"/>
-            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LF"/>
-            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LM"/>
-            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LM"/>
-            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LM"/>
-            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LR"/>
-            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LR"/>
-            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LR"/>
-            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RF"/>
-            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RF"/>
-            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RF"/>
-            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RM"/>
-            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RM"/>
-            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RM"/>
-            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RR"/>
-            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RR"/>
-            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RR"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LF" initial="0.1712"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LF" initial="-2.2050"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LF" initial="+3.6238"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LM" initial="0.0"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LM" initial="-2.2382"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LM" initial="+3.6444"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_LR" initial="-0.1712"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_LR" initial="-2.2050"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_LR" initial="+3.6238"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RF" initial="-0.1712"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RF" initial="-2.2050"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RF" initial="+3.6238"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RM" initial="0.0"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RM" initial="-2.2383"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RM" initial="+3.6445"/>
+            <xacro:ros2_control_joint joint_name="${prefix}coxa_joint_RR" initial="0.1712"/>
+            <xacro:ros2_control_joint joint_name="${prefix}femur_joint_RR" initial="-2.2050"/>
+            <xacro:ros2_control_joint joint_name="${prefix}tibia_joint_RR" initial="+3.6238"/>
         </ros2_control>
     </xacro:macro>
 </robot>

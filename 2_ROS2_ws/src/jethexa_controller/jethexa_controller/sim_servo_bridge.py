@@ -45,6 +45,14 @@ _JOINT_ID_TO_NAME = {
     16: 'coxa_joint_LF', 17: 'femur_joint_LF', 18: 'tibia_joint_LF',
 }
 
+# The URDF tibia joint frame carries a fixed (pi/2 - 5deg) = 1.4835 rad pre-rotation
+# (rpy z = -axis*(pi/2 - 5deg) in the leg xacro). The law-of-cosines IK returns the
+# tibia angle in the same convention as the URDF joint axis, so the sim tibia angle
+# = +(IK tibia angle + 1.4835) for every leg. Verified by FK: feet land exactly on
+# the DEFAULT_POSE targets for all six legs.
+_TIBIA_OFFSET = 1.4835
+_TIBIA_JOINT_IDS = {3, 6, 9, 12, 15, 18}
+
 _pub = None
 _positions = {}
 _joint_names = [name for _, (name, _) in sorted(_BUS_TO_J.items())]
@@ -87,6 +95,8 @@ def set_sim_radians(joint_id, radians):
                 _logger.warn(f"Sim bridge: unknown joint ID {joint_id} — command dropped")
         return
     joint_name = _JOINT_ID_TO_NAME[joint_id]
+    if joint_id in _TIBIA_JOINT_IDS:
+        radians = float(radians) + _TIBIA_OFFSET
     _positions[joint_name] = float(radians)
 
 
@@ -106,7 +116,7 @@ def flush():
     point = JointTrajectoryPoint()
     point.positions = [float(_positions.get(n, 0.0)) for n in _joint_names]
     point.time_from_start.sec = 0
-    point.time_from_start.nanosec = 20000000
+    point.time_from_start.nanosec = 50000000
     msg.points = [point]
     _pub.publish(msg)
 
