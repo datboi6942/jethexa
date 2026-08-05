@@ -13,6 +13,10 @@ RUN apt-get update -qq \
         python3-pip \
         python3-scipy \
         python3-serial \
+        libignition-gazebo6-dev \
+        libignition-plugin-dev \
+        git \
+        patch \
     && pip3 install smbus2 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -26,6 +30,21 @@ ENV RCUTILS_LOGGING_USE_STDOUT=1
 ENV RCUTILS_COLORIZED_OUTPUT=1
 
 RUN mkdir -p /ws && chown ros2:ros2 /ws
+
+COPY patches/gz_ros2_control_position_gain.patch /tmp/gz_ros2_control_position_gain.patch
+
+# Patched gz_ros2_control (source build overlay in /gz_overlay, outside the /ws volume mount).
+# Upstream GazeboSimSystem::initSim() reads position_proportional_gain from a ROS parameter on
+# the hardware node handle, which our launch never populates — the weak 0.1 default is used.
+# The patch reads it from the URDF <hardware> <param> instead (see
+# jethexa.ros2_control.xacro) and raises the built-in default to 100.0. The entrypoint sources
+# /gz_overlay/install/setup.bash ahead of /opt/ros so pluginlib loads this lib first.
+RUN git clone --branch humble --depth 1 \
+        https://github.com/ros-controls/gz_ros2_control.git /gz_overlay/src/gz_ros2_control \
+    && patch -p1 -d /gz_overlay/src/gz_ros2_control < /tmp/gz_ros2_control_position_gain.patch \
+    && rm -f /tmp/gz_ros2_control_position_gain.patch \
+    && bash -c 'source /opt/ros/humble/setup.bash && cd /gz_overlay && colcon build --packages-select gz_ros2_control' \
+    && rm -rf /gz_overlay/src /gz_overlay/build /gz_overlay/log
 
 COPY scripts/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

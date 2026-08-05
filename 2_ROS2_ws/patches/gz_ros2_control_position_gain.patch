@@ -1,0 +1,46 @@
+diff --git a/gz_ros2_control/src/gz_system.cpp b/gz_ros2_control/src/gz_system.cpp
+index ff63aee..9ba7057 100644
+--- a/gz_ros2_control/src/gz_system.cpp
++++ b/gz_ros2_control/src/gz_system.cpp
+@@ -267,15 +267,33 @@ bool GazeboSimSystem::initSim(
+ 
+   this->dataPtr->joints_.resize(this->dataPtr->n_dof_);
+ 
+-  constexpr double default_gain = 0.1;
+-
+-  try {
+-    this->dataPtr->position_proportional_gain_ = this->nh_->declare_parameter<double>(
+-      "position_proportional_gain", default_gain);
+-  } catch (rclcpp::exceptions::ParameterAlreadyDeclaredException & ex) {
+-    this->nh_->get_parameter(
+-      "position_proportional_gain", this->dataPtr->position_proportional_gain_);
++  constexpr double default_gain = 100.0;
++
++  double configured_gain = default_gain;
++  const auto gain_param_it = hardware_info.hardware_parameters.find(
++    "position_proportional_gain");
++  if (gain_param_it != hardware_info.hardware_parameters.end()) {
++    try {
++      configured_gain = std::stod(gain_param_it->second);
++      RCLCPP_INFO_STREAM(
++        this->nh_->get_logger(),
++        "position_proportional_gain read from URDF hardware params: " << configured_gain);
++    } catch (const std::exception & e) {
++      RCLCPP_WARN_STREAM(
++        this->nh_->get_logger(),
++        "Failed to parse position_proportional_gain '" << gain_param_it->second <<
++          "' from URDF hardware params, using default " << default_gain << ": " << e.what());
++    }
++  } else {
++    try {
++      configured_gain = this->nh_->declare_parameter<double>(
++        "position_proportional_gain", default_gain);
++    } catch (rclcpp::exceptions::ParameterAlreadyDeclaredException & ex) {
++      this->nh_->get_parameter(
++        "position_proportional_gain", configured_gain);
++    }
+   }
++  this->dataPtr->position_proportional_gain_ = configured_gain;
+ 
+   RCLCPP_INFO_STREAM(
+     this->nh_->get_logger(),
