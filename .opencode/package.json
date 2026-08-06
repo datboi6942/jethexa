@@ -2,7 +2,7 @@
   "name": "jethexa-opencode-plugins",
   "private": true,
   "dependencies": {
-    "@opencode-ai/plugin": "latest"
+    "@opencode-ai/plugin": "1.18.14"
   },
   "devDependencies": {
     "@types/node": "latest"
