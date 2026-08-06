@@ -57,11 +57,36 @@ class SimStandUp(Node):
         self._exit_after_stand = bool(self.get_parameter('exit_after_stand').value)
         self._activation_timeout = float(self.get_parameter('activation_timeout').value)
 
+        # The ramp moves the foot Z from z_squat down to z_stand (both mm,
+        # more negative = lower). A non-negative step never converges and would
+        # publish at 50 Hz indefinitely; a target at or above the squat pose
+        # would "finish" without performing any stand-up motion.
+        self._current_z = float(self.get_parameter('z_squat').value)
+        if self._z_step >= 0:
+            self.get_logger().fatal(
+                f'z_step must be negative (got {self._z_step}); ramp cannot move toward z_stand')
+            raise ValueError('z_step must be < 0')
+        if self._z_stand >= self._current_z:
+            self.get_logger().fatal(
+                f'z_stand ({self._z_stand}) must be below z_squat ({self._current_z}) '
+                'for a real stand-up ramp')
+            raise ValueError('z_stand must be < z_squat')
+
+        self._current_z = float(self.get_parameter('z_squat').value)
+        if self._z_step >= 0:
+            self.get_logger().fatal(
+                f'z_step must be negative (got {self._z_step}); ramp cannot move toward z_stand')
+            raise ValueError('z_step must be < 0')
+        if self._z_stand >= self._current_z:
+            self.get_logger().fatal(
+                f'z_stand ({self._z_stand}) must be below z_squat ({self._current_z}) '
+                'for a real stand-up ramp')
+            raise ValueError('z_stand must be < z_squat')
+
         config.set_simulate(True)
         sim_servo_bridge.init_sim(self)
         x_joint_control.serial_servo = sim_servo_bridge
 
-        self._current_z = float(self.get_parameter('z_squat').value)
         self._state = 'wait_jtc'
         self._state_ticks = 0
         self._wait_elapsed = 0.0

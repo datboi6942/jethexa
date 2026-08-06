@@ -3,8 +3,9 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, TimerAction
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -212,6 +213,15 @@ def generate_launch_description():
         TimerAction(period=12.0, actions=[joint_state_spawner]),
         TimerAction(period=20.0, actions=[jtc_spawner]),
         TimerAction(period=22.0, actions=[sim_stand_up_node]),
-        TimerAction(period=30.0, actions=[controller_node]),
+        # Handoff is completion-driven, not a fixed timer: sim_stand_up exits
+        # when the stand is complete (exit_after_stand=True), so controller_node
+        # only starts once stand-up has actually finished — no overlap between
+        # the two trajectory publishers at 50 Hz.
+        RegisterEventHandler(
+            OnProcessExit(
+                target_action=sim_stand_up_node,
+                on_exit=[controller_node],
+            )
+        ),
         TimerAction(period=34.0, actions=[rviz_node]),
     ])
