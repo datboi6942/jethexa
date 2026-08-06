@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation as R
 from geometry_msgs.msg import Quaternion, Point, Vector3, TransformStamped, TwistWithCovarianceStamped, Twist
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import JointState
-from controller_manager_msgs.srv import ConfigureController, LoadController, SwitchController
+from controller_manager_msgs.srv import ConfigureController, ListControllers, LoadController, SwitchController
 
 from jethexa_controller_interfaces.msg import (
     Traveling, TransformEuler, LegPosition, RunActionSet, Pose as JetPose
@@ -124,9 +124,10 @@ class JetHexaController(Node):
         self.get_logger().info("Controller activation: starting non-blocking state machine")
         self.destroy_timer(self._activation_timer)
         self._ctrl_sequence = ['joint_state_broadcaster', 'joint_trajectory_controller']
-        self._ctrl_state = 0
+        self._ctrl_state = 127
         self._ctrl_future = None
         self._ctrl_polls = 0
+        self._ctrl_list_cli = self.create_client(ListControllers, '/controller_manager/list_controllers')
         self._ctrl_load_cli = self.create_client(LoadController, '/controller_manager/load_controller')
         self._ctrl_cfg_cli = self.create_client(ConfigureController, '/controller_manager/configure_controller')
         self._ctrl_switch_cli = self.create_client(SwitchController, '/controller_manager/switch_controller')
@@ -139,7 +140,34 @@ class JetHexaController(Node):
             self.destroy_timer(self._activation_timer)
             return
 
-        # States: 0=load JSB, 1=load JTC, 2=configure JSB, 3=configure JTC, 4=activate, 5=done
+        # States: 127=pre-check, 128=list result, 0=load JSB, 1=load JTC, 2=configure JSB,
+        #         3=configure JTC, 4=activate, 5=done
+        if self._ctrl_state == 127:
+            if not self._ctrl_list_cli.service_is_ready():
+                if self._ctrl_polls % 10 == 1:
+                    self.get_logger().info("Waiting for list_controllers service...", throttle_duration_sec=5)
+                return
+            self._ctrl_state = 128
+            self._ctrl_future = self._ctrl_list_cli.call_async(ListControllers.Request())
+            return
+
+        if self._ctrl_state == 128:
+            if not self._ctrl_future.done():
+                return
+            try:
+                result = self._ctrl_future.result()
+                active = {c.name for c in result.controller if c.state == 'active'}
+            except Exception as e:
+                self.get_logger().warn(f"list_controllers failed: {e}")
+                active = set()
+            self._ctrl_future = None
+            needed = set(self._ctrl_sequence)
+            if needed <= active:
+                self.get_logger().info(f"Controllers already active: {sorted(needed)} — skipping")
+                self._ctrl_state = 5
+                return
+            self._ctrl_state = 0
+
         if self._ctrl_state == 0:
             if not self._ctrl_load_cli.service_is_ready():
                 if self._ctrl_polls % 10 == 1:
@@ -225,6 +253,11 @@ class JetHexaController(Node):
             return
 
         if self._ctrl_state == 5:
+            if self._ctrl_future is None:
+                self.get_logger().info("Controllers pre-validated — activation complete")
+                self._ctrl_state = -1
+                self.destroy_timer(self._activation_timer)
+                return
             if not self._ctrl_future.done():
                 if self._ctrl_polls % 20 == 1:
                     self.get_logger().info(f"Waiting for switch_controller (t+{self._ctrl_polls * 0.5:.0f}s)...")

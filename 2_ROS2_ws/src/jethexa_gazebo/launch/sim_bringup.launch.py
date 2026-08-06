@@ -108,8 +108,36 @@ def generate_launch_description():
         cmd=['ros2', 'run', 'ros_gz_sim', 'create',
              '-topic', 'robot_description',
              '-name', 'jethexa',
-              '-z', '0.120'],
+              '-z', '0.03'],
         output='screen',
+    )
+
+    joint_state_spawner = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['joint_state_broadcaster', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
+        emulate_tty=True,
+        output='both',
+    )
+
+    jtc_spawner = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['joint_trajectory_controller', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
+        emulate_tty=True,
+        output='both',
+    )
+
+    sim_stand_up_node = Node(
+        package='jethexa_controller',
+        executable='sim_stand_up',
+        name='sim_stand_up',
+        emulate_tty=True,
+        output='both',
+        arguments=['--ros-args', '--log-level', 'info'],
+        parameters=[{
+            'exit_after_stand': True,
+        }],
     )
 
     controller_node = Node(
@@ -149,6 +177,9 @@ def generate_launch_description():
         ignition,
         ignition_headless,
         TimerAction(period=6.0, actions=[spawn_robot]),
-        TimerAction(period=8.0, actions=[controller_node]),
-        TimerAction(period=28.0, actions=[rviz_node]),
+        TimerAction(period=12.0, actions=[joint_state_spawner]),
+        TimerAction(period=20.0, actions=[jtc_spawner]),
+        TimerAction(period=22.0, actions=[sim_stand_up_node]),
+        TimerAction(period=30.0, actions=[controller_node]),
+        TimerAction(period=34.0, actions=[rviz_node]),
     ])
