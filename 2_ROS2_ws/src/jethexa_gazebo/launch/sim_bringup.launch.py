@@ -168,10 +168,30 @@ def generate_launch_description():
         condition=IfCondition(rviz),
     )
 
+    # ROS bridge (ws://localhost:9090) + rosapi for external tooling: the
+    # ros-mcp MCP server and opencode plugins introspect topics/services
+    # through rosbridge instead of docker exec gymnastics.
+    rosbridge = Node(
+        package='rosbridge_server',
+        executable='rosbridge_websocket',
+        name='rosbridge_websocket',
+        output='screen',
+        parameters=[{'port': 9090}],
+    )
+
+    rosapi = Node(
+        package='rosapi',
+        executable='rosapi_node',
+        name='rosapi',
+        output='screen',
+    )
+
     return LaunchDescription([
         declare_headless,
         declare_rviz,
         declare_log_level,
+        rosbridge,
+        rosapi,
         robot_state_pub,
         clock_bridge,
         ignition,

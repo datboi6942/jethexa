@@ -1,0 +1,10 @@
+{
+  "name": "jethexa-opencode-plugins",
+  "private": true,
+  "dependencies": {
+    "@opencode-ai/plugin": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest"
+  }
+}
