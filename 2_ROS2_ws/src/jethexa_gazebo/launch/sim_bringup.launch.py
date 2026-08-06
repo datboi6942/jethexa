@@ -104,6 +104,17 @@ def generate_launch_description():
         output='both',
     )
 
+    # World camera (empty.world overview_camera, topic /camera/image) exposed as
+    # /camera/image_raw so the snapshot() MCP tool reads frames over rosbridge.
+    camera_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='camera_bridge',
+        arguments=['/camera/image_raw@sensor_msgs/msg/Image[ignition.msgs.Image'],
+        emulate_tty=True,
+        output='both',
+    )
+
     spawn_robot = ExecuteProcess(
         cmd=['ros2', 'run', 'ros_gz_sim', 'create',
              '-topic', 'robot_description',
@@ -194,6 +205,7 @@ def generate_launch_description():
         rosapi,
         robot_state_pub,
         clock_bridge,
+        camera_bridge,
         ignition,
         ignition_headless,
         TimerAction(period=6.0, actions=[spawn_robot]),
