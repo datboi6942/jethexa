@@ -5,6 +5,10 @@
     "@opencode-ai/plugin": "1.18.14"
   },
   "devDependencies": {
-    "@types/node": "latest"
+    "@types/node": "latest",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   }
 }

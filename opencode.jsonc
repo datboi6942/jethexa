@@ -21,5 +21,16 @@
       "command": ["uvx", "ros-mcp"],
       "enabled": true
     }
-  }
+  },
+  // Plugins (see .opencode/plugins/):
+  //   auto-build      — colcon auto-build on edits under 2_ROS2_ws/src/<pkg>/
+  //   sim-verify      — sim_verify tool: kill strays -> launch sim -> verdict
+  //   container-guard — kill stray jethexa containers before any sim launch
+  //   greptile-loop   — poll Greptile review verdicts after git push
+  "plugin": [
+    ".opencode/plugins/auto-build.ts",
+    ".opencode/plugins/sim-verify.ts",
+    ".opencode/plugins/container-guard.ts",
+    ".opencode/plugins/greptile-loop.ts"
+  ]
 }
