@@ -166,9 +166,11 @@ class JetHexaController(Node):
             self._ctrl_future = None
             # Build a per-controller operation plan. A controller may be
             # already active, already loaded-but-inactive (only needs
-            # activation), loaded-but-unconfigured (only needs configure), or
-            # not loaded at all (needs load + configure). Re-loading a loaded
-            # controller fails, so only issue the operations that are needed.
+            # activation), loaded-but-unconfigured (only needs configure), in
+            # the terminal 'finalized' state (must be loaded again — configure
+            # is an invalid transition from finalized), or not loaded at all
+            # (needs load + configure). Re-loading a loaded controller fails,
+            # so only issue the operations that are needed.
             plan = []
             activate = []
             for name in self._ctrl_sequence:
@@ -176,10 +178,10 @@ class JetHexaController(Node):
                 if state == 'active':
                     self.get_logger().info(f"Controller already active: {name}")
                     continue
-                if state is None:
+                if state is None or state == 'finalized':
                     plan.append(('load', name))
                     plan.append(('configure', name))
-                elif state in ('unconfigured', 'finalized'):
+                elif state == 'unconfigured':
                     plan.append(('configure', name))
                 elif state == 'inactive':
                     self.get_logger().info(f"Controller loaded & configured: {name} — activation only")

@@ -50,15 +50,16 @@ export const GreptileLoop: Plugin = async ({ client, worktree }) => {
 
   /** Greptile's most recent summary comment on the PR whose head matches the
    *  branch, or "" if none exists yet. Greptile posts its verdict as a PR
-   *  issue comment (user greptile-apps[bot]) containing "Confidence Score". */
-  function fetchGreptileSummary(slug: string, branch: string): string {
+   *  issue comment (user greptile-apps[bot]) containing "Confidence Score",
+   *  and the comment embeds the reviewed commit as ".../commit/<sha>". */
+  function fetchGreptileSummary(slug: string, branch: string): { body: string; reviewedSha: string } {
     try {
       const number = execFileSync(
         "gh",
         ["api", `repos/${slug}/pulls`, "-f", `head=${branch}`, "--jq", ".[0].number // 0"],
         { encoding: "utf8" },
       ).trim()
-      if (!number || number === "0") return ""
+      if (!number || number === "0") return { body: "", reviewedSha: "" }
       const out = execFileSync(
         "gh",
         [
@@ -68,9 +69,13 @@ export const GreptileLoop: Plugin = async ({ client, worktree }) => {
         ],
         { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
       )
-      return out.trim()
+      const body = out.trim()
+      // the newest Greptile comment may review an OLD push of this branch — only
+      // trust a verdict whose reviewed commit matches our current HEAD
+      const m = body.match(/commit\/([0-9a-f]{40})/)
+      return { body, reviewedSha: m ? m[1] : "" }
     } catch {
-      return ""
+      return { body: "", reviewedSha: "" }
     }
   }
 
@@ -94,11 +99,14 @@ export const GreptileLoop: Plugin = async ({ client, worktree }) => {
         return
       }
 
+      const headSha = git(["rev-parse", "HEAD"], p.cwd)
       let verdict = ""
       for (let i = 0; i < POLL_ATTEMPTS; i++) {
         await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS))
-        const body = fetchGreptileSummary(slug, branch)
-        if (body.includes("Confidence Score")) {
+        const { body, reviewedSha } = fetchGreptileSummary(slug, branch)
+        // only accept a verdict that reviewed exactly our current HEAD — a
+        // stale comment (e.g. from a previous push) must not end polling
+        if (body.includes("Confidence Score") && reviewedSha && reviewedSha === headSha) {
           verdict = body
           break
         }
