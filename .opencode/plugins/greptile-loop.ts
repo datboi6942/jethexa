@@ -48,17 +48,25 @@ export const GreptileLoop: Plugin = async ({ client, worktree }) => {
     return git(["rev-parse", "--abbrev-ref", "HEAD"], cwd)
   }
 
-  /** Latest Greptile review body for the PR whose head matches the branch. */
+  /** Greptile's most recent summary comment on the PR whose head matches the
+   *  branch, or "" if none exists yet. Greptile posts its verdict as a PR
+   *  issue comment (user greptile-apps[bot]) containing "Confidence Score". */
   function fetchGreptileSummary(slug: string, branch: string): string {
     try {
+      const number = execFileSync(
+        "gh",
+        ["api", `repos/${slug}/pulls`, "-f", `head=${branch}`, "--jq", ".[0].number // 0"],
+        { encoding: "utf8" },
+      ).trim()
+      if (!number || number === "0") return ""
       const out = execFileSync(
         "gh",
         [
-          "api", `repos/${slug}/pulls`, "-f", `head=${branch}`,
+          "api", `repos/${slug}/issues/${number}/comments`, "--paginate",
           "--jq",
-          `.[0].body // ""`,
+          `[.[] | select(.user.login == "${GREPTILE_BOT}") | .body] | reverse | .[0] // ""`,
         ],
-        { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
       )
       return out.trim()
     } catch {
@@ -87,9 +95,13 @@ export const GreptileLoop: Plugin = async ({ client, worktree }) => {
       }
 
       let verdict = ""
-      for (let i = 0; i < POLL_ATTEMPTS && !verdict; i++) {
+      for (let i = 0; i < POLL_ATTEMPTS; i++) {
         await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS))
-        verdict = fetchGreptileSummary(slug, branch)
+        const body = fetchGreptileSummary(slug, branch)
+        if (body.includes("Confidence Score")) {
+          verdict = body
+          break
+        }
       }
 
       const msg =

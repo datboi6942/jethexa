@@ -166,6 +166,15 @@ class JetHexaController(Node):
                 self.get_logger().info(f"Controllers already active: {sorted(needed)} — skipping")
                 self._ctrl_state = 5
                 return
+            # Only load/configure/activate the controllers that are missing.
+            # Re-loading an already-active controller fails and would destroy
+            # the activation timer, leaving the missing one never activated.
+            missing = [c for c in self._ctrl_sequence if c not in active]
+            self.get_logger().info(
+                f"Activating missing controller(s): {missing} "
+                f"(already active: {sorted(needed & active)})"
+            )
+            self._ctrl_sequence = missing
             self._ctrl_state = 0
 
         if self._ctrl_state == 0:
@@ -189,11 +198,21 @@ class JetHexaController(Node):
                 self.destroy_timer(self._activation_timer)
                 return
             self.get_logger().info(f"Loaded: {self._ctrl_sequence[0]}")
-            self._ctrl_state = 2
-            req = LoadController.Request()
-            req.name = self._ctrl_sequence[1]
-            self.get_logger().info(f"Loading controller: {req.name}")
-            self._ctrl_future = self._ctrl_load_cli.call_async(req)
+            if len(self._ctrl_sequence) > 1:
+                self._ctrl_state = 2
+                req = LoadController.Request()
+                req.name = self._ctrl_sequence[1]
+                self.get_logger().info(f"Loading controller: {req.name}")
+                self._ctrl_future = self._ctrl_load_cli.call_async(req)
+                return
+            self._ctrl_state = 3
+            if not self._ctrl_cfg_cli.service_is_ready():
+                self.get_logger().info("Waiting for configure_controller service...", throttle_duration_sec=5)
+                return
+            req = ConfigureController.Request()
+            req.name = self._ctrl_sequence[0]
+            self.get_logger().info(f"Configuring controller: {req.name}")
+            self._ctrl_future = self._ctrl_cfg_cli.call_async(req)
             return
 
         if self._ctrl_state == 2:
@@ -224,11 +243,23 @@ class JetHexaController(Node):
                 self.destroy_timer(self._activation_timer)
                 return
             self.get_logger().info(f"Configured: {self._ctrl_sequence[0]}")
-            self._ctrl_state = 4
-            req = ConfigureController.Request()
-            req.name = self._ctrl_sequence[1]
-            self.get_logger().info(f"Configuring controller: {req.name}")
-            self._ctrl_future = self._ctrl_cfg_cli.call_async(req)
+            if len(self._ctrl_sequence) > 1:
+                self._ctrl_state = 4
+                req = ConfigureController.Request()
+                req.name = self._ctrl_sequence[1]
+                self.get_logger().info(f"Configuring controller: {req.name}")
+                self._ctrl_future = self._ctrl_cfg_cli.call_async(req)
+                return
+            self._ctrl_state = 5
+            if not self._ctrl_switch_cli.service_is_ready():
+                self.get_logger().info("Waiting for switch_controller service...", throttle_duration_sec=5)
+                return
+            req = SwitchController.Request()
+            req.activate_controllers = self._ctrl_sequence
+            req.strictness = SwitchController.Request.BEST_EFFORT
+            req.timeout = Duration(sec=60)
+            self.get_logger().info(f"Activating: {self._ctrl_sequence} (timeout=60s)")
+            self._ctrl_future = self._ctrl_switch_cli.call_async(req)
             return
 
         if self._ctrl_state == 4:
