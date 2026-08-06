@@ -20,6 +20,7 @@ setup(
     entry_points={
         'console_scripts': [
             'jethexa_controller = jethexa_controller.controller_node:main',
+            'sim_stand_up = jethexa_controller.sim_stand_up:main',
         ],
     },
 )

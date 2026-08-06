@@ -1,4 +1,4 @@
-.PHONY: build sim sim-gui rviz dev shell clean clean-all
+.PHONY: build sim sim-gui rviz dev shell clean clean-all sim-stop
 
 IMAGE := jethexa-ros2:humble
 COMPOSE := docker compose
@@ -10,6 +10,7 @@ help:
 	@echo "  make sim         Run headless simulation (no GUI required)"
 	@echo "  make sim-gui     Run simulation with Ignition Gazebo GUI"
 	@echo "  make rviz        Run headless sim + RViz2 visualization"
+	@echo "  make sim-stop    Kill stray jethexa-ros2:humble containers (CPU starvation guard)"
 	@echo "  make clean       Remove containers and build artifacts"
 	@echo "  make clean-all   Remove containers, image, and build artifacts"
 
@@ -29,6 +30,18 @@ sim-gui:
 rviz:
 	xhost +local:docker
 	$(COMPOSE) run --rm rviz
+
+# Stale jethexa-ros2:humble containers starve the CPU and cause sim activation
+# timeouts. Kill them before any launch (mirrors the container-guard opencode
+# plugin; run manually for humans).
+sim-stop:
+	@ids=$$(docker ps -aq --filter ancestor=$(IMAGE) 2>/dev/null | tr '\n' ' '); \
+	if [ -n "$$ids" ]; then \
+		echo "Killing stray $(IMAGE) containers: $$ids"; \
+		docker rm -f $$ids; \
+	else \
+		echo "No stray $(IMAGE) containers."; \
+	fi
 
 shell:
 	docker run -it --rm \

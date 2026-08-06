@@ -98,7 +98,7 @@ def generate_launch_description():
         cmd=['ros2', 'run', 'ros_gz_sim', 'create',
              '-topic', 'robot_description',
              '-name', 'jethexa',
-             '-z', '0.120'],
+              '-z', '0.03'],
         output='screen',
     )
 

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // ROS only ever runs inside the jethexa-ros2:humble container (Docker-only
+  // development rule). Host ros2/colcon/sourcing is structurally denied.
+  "permission": {
+    "bash": {
+      "ros2 *": "deny",
+      "colcon *": "deny",
+      "source /opt/ros*": "deny",
+      "docker *": "allow",
+      "make *": "allow",
+      "git *": "ask"
+    }
+  },
+  "mcp": {
+    // ros-mcp (lpigeon/ros-mcp-server, PyPI: ros-mcp): talks to the running
+    // sim over rosbridge (ws://localhost:9090, started by sim_bringup).
+    // No ROS install needed on the host.
+    "ros": {
+      "type": "local",
+      "command": ["uvx", "ros-mcp"],
+      "enabled": true
+    }
+  },
+  // Plugins (see .opencode/plugins/):
+  //   auto-build      — colcon auto-build on edits under 2_ROS2_ws/src/<pkg>/
+  //   sim-verify      — sim_verify tool: kill strays -> launch sim -> verdict
+  //   container-guard — kill stray jethexa containers before any sim launch
+  //   greptile-loop   — poll Greptile review verdicts after git push
+  "plugin": [
+    ".opencode/plugins/auto-build.ts",
+    ".opencode/plugins/sim-verify.ts",
+    ".opencode/plugins/container-guard.ts",
+    ".opencode/plugins/greptile-loop.ts"
+  ]
+}

@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation as R
 from geometry_msgs.msg import Quaternion, Point, Vector3, TransformStamped, TwistWithCovarianceStamped, Twist
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import JointState
-from controller_manager_msgs.srv import ConfigureController, LoadController, SwitchController
+from controller_manager_msgs.srv import ConfigureController, ListControllers, LoadController, SwitchController
 
 from jethexa_controller_interfaces.msg import (
     Traveling, TransformEuler, LegPosition, RunActionSet, Pose as JetPose
@@ -124,9 +124,13 @@ class JetHexaController(Node):
         self.get_logger().info("Controller activation: starting non-blocking state machine")
         self.destroy_timer(self._activation_timer)
         self._ctrl_sequence = ['joint_state_broadcaster', 'joint_trajectory_controller']
-        self._ctrl_state = 0
+        self._ctrl_state = 127
         self._ctrl_future = None
         self._ctrl_polls = 0
+        self._ctrl_plan = []
+        self._ctrl_activate = []
+        self._ctrl_cur_op = None
+        self._ctrl_list_cli = self.create_client(ListControllers, '/controller_manager/list_controllers')
         self._ctrl_load_cli = self.create_client(LoadController, '/controller_manager/load_controller')
         self._ctrl_cfg_cli = self.create_client(ConfigureController, '/controller_manager/configure_controller')
         self._ctrl_switch_cli = self.create_client(SwitchController, '/controller_manager/switch_controller')
@@ -139,92 +143,128 @@ class JetHexaController(Node):
             self.destroy_timer(self._activation_timer)
             return
 
-        # States: 0=load JSB, 1=load JTC, 2=configure JSB, 3=configure JTC, 4=activate, 5=done
-        if self._ctrl_state == 0:
-            if not self._ctrl_load_cli.service_is_ready():
+        # States: 127=pre-check, 128=list result, 0=next op, 1=await op,
+        #         4=activate, 5=done
+        if self._ctrl_state == 127:
+            if not self._ctrl_list_cli.service_is_ready():
                 if self._ctrl_polls % 10 == 1:
-                    self.get_logger().info("Waiting for load_controller service...", throttle_duration_sec=5)
+                    self.get_logger().info("Waiting for list_controllers service...", throttle_duration_sec=5)
                 return
+            self._ctrl_state = 128
+            self._ctrl_future = self._ctrl_list_cli.call_async(ListControllers.Request())
+            return
+
+        if self._ctrl_state == 128:
+            if not self._ctrl_future.done():
+                return
+            try:
+                result = self._ctrl_future.result()
+                states = {c.name: c.state for c in result.controller}
+            except Exception as e:
+                self.get_logger().warn(f"list_controllers failed: {e}")
+                states = {}
+            self._ctrl_future = None
+            # Build a per-controller operation plan. A controller may be
+            # already active, already loaded-but-inactive (only needs
+            # activation), loaded-but-unconfigured (only needs configure), in
+            # the terminal 'finalized' state (must be loaded again — configure
+            # is an invalid transition from finalized), or not loaded at all
+            # (needs load + configure). Re-loading a loaded controller fails,
+            # so only issue the operations that are needed.
+            plan = []
+            activate = []
+            for name in self._ctrl_sequence:
+                state = states.get(name)
+                if state == 'active':
+                    self.get_logger().info(f"Controller already active: {name}")
+                    continue
+                if state is None or state == 'finalized':
+                    plan.append(('load', name))
+                    plan.append(('configure', name))
+                elif state == 'unconfigured':
+                    plan.append(('configure', name))
+                elif state == 'inactive':
+                    self.get_logger().info(f"Controller loaded & configured: {name} — activation only")
+                activate.append(name)
+            self._ctrl_plan = plan
+            self._ctrl_activate = activate
+            if not activate:
+                self.get_logger().info(f"Controllers already active: {sorted(self._ctrl_sequence)} — skipping")
+                self._ctrl_state = 5
+                return
+            self.get_logger().info(
+                f"Activation plan: {plan} | activating: {activate} "
+                f"(already active: {sorted(set(self._ctrl_sequence) - set(activate))})"
+            )
+            self._ctrl_state = 0
+
+        if self._ctrl_state == 0:
+            if not self._ctrl_plan:
+                self._ctrl_state = 4
+                if not self._ctrl_switch_cli.service_is_ready():
+                    self.get_logger().info("Waiting for switch_controller service...", throttle_duration_sec=5)
+                    return
+                req = SwitchController.Request()
+                req.activate_controllers = self._ctrl_activate
+                req.strictness = SwitchController.Request.BEST_EFFORT
+                req.timeout = Duration(sec=60)
+                self.get_logger().info(f"Activating: {self._ctrl_activate} (timeout=60s)")
+                self._ctrl_future = self._ctrl_switch_cli.call_async(req)
+                return
+            op, name = self._ctrl_plan[0]
+            if op == 'load':
+                if not self._ctrl_load_cli.service_is_ready():
+                    self.get_logger().info("Waiting for load_controller service...", throttle_duration_sec=5)
+                    return
+                self._ctrl_plan.pop(0)
+                self._ctrl_cur_op = (op, name)
+                self._ctrl_state = 1
+                req = LoadController.Request()
+                req.name = name
+                self.get_logger().info(f"Loading controller: {name}")
+                self._ctrl_future = self._ctrl_load_cli.call_async(req)
+                return
+            if not self._ctrl_cfg_cli.service_is_ready():
+                self.get_logger().info("Waiting for configure_controller service...", throttle_duration_sec=5)
+                return
+            self._ctrl_plan.pop(0)
+            self._ctrl_cur_op = (op, name)
             self._ctrl_state = 1
-            req = LoadController.Request()
-            req.name = self._ctrl_sequence[0]
-            self.get_logger().info(f"Loading controller: {req.name}")
-            self._ctrl_future = self._ctrl_load_cli.call_async(req)
+            req = ConfigureController.Request()
+            req.name = name
+            self.get_logger().info(f"Configuring controller: {name}")
+            self._ctrl_future = self._ctrl_cfg_cli.call_async(req)
             return
 
         if self._ctrl_state == 1:
             if not self._ctrl_future.done():
                 return
             result = self._ctrl_future.result()
+            op, name = self._ctrl_cur_op
             if result is None or not result.ok:
-                self.get_logger().error(f"Load failed for {self._ctrl_sequence[0]}")
+                self.get_logger().error(f"{op.title()} failed for {name}")
                 self.destroy_timer(self._activation_timer)
                 return
-            self.get_logger().info(f"Loaded: {self._ctrl_sequence[0]}")
-            self._ctrl_state = 2
-            req = LoadController.Request()
-            req.name = self._ctrl_sequence[1]
-            self.get_logger().info(f"Loading controller: {req.name}")
-            self._ctrl_future = self._ctrl_load_cli.call_async(req)
-            return
-
-        if self._ctrl_state == 2:
-            if not self._ctrl_future.done():
-                return
-            result = self._ctrl_future.result()
-            if result is None or not result.ok:
-                self.get_logger().error(f"Load failed for {self._ctrl_sequence[1]}")
-                self.destroy_timer(self._activation_timer)
-                return
-            self.get_logger().info(f"Loaded: {self._ctrl_sequence[1]}")
-            self._ctrl_state = 3
-            if not self._ctrl_cfg_cli.service_is_ready():
-                self.get_logger().info("Waiting for configure_controller service...", throttle_duration_sec=5)
-                return
-            req = ConfigureController.Request()
-            req.name = self._ctrl_sequence[0]
-            self.get_logger().info(f"Configuring controller: {req.name}")
-            self._ctrl_future = self._ctrl_cfg_cli.call_async(req)
-            return
-
-        if self._ctrl_state == 3:
-            if not self._ctrl_future.done():
-                return
-            result = self._ctrl_future.result()
-            if result is None or not result.ok:
-                self.get_logger().error(f"Configure failed for {self._ctrl_sequence[0]}")
-                self.destroy_timer(self._activation_timer)
-                return
-            self.get_logger().info(f"Configured: {self._ctrl_sequence[0]}")
-            self._ctrl_state = 4
-            req = ConfigureController.Request()
-            req.name = self._ctrl_sequence[1]
-            self.get_logger().info(f"Configuring controller: {req.name}")
-            self._ctrl_future = self._ctrl_cfg_cli.call_async(req)
-            return
+            self.get_logger().info(f"{op.title()}ed: {name}")
+            self._ctrl_state = 0
 
         if self._ctrl_state == 4:
             if not self._ctrl_future.done():
                 return
             result = self._ctrl_future.result()
             if result is None or not result.ok:
-                self.get_logger().error(f"Configure failed for {self._ctrl_sequence[1]}")
+                self.get_logger().error(f"Activation failed for {self._ctrl_activate}")
                 self.destroy_timer(self._activation_timer)
                 return
-            self.get_logger().info(f"Configured: {self._ctrl_sequence[1]}")
+            self.get_logger().info(f"Activated: {self._ctrl_activate}")
             self._ctrl_state = 5
-            if not self._ctrl_switch_cli.service_is_ready():
-                self.get_logger().info("Waiting for switch_controller service...", throttle_duration_sec=5)
-                return
-            req = SwitchController.Request()
-            req.activate_controllers = self._ctrl_sequence
-            req.strictness = SwitchController.Request.BEST_EFFORT
-            req.timeout = Duration(sec=60)
-            self.get_logger().info(f"Activating: {self._ctrl_sequence} (timeout=60s)")
-            self._ctrl_future = self._ctrl_switch_cli.call_async(req)
-            return
 
         if self._ctrl_state == 5:
+            if self._ctrl_future is None:
+                self.get_logger().info("Controllers pre-validated — activation complete")
+                self._ctrl_state = -1
+                self.destroy_timer(self._activation_timer)
+                return
             if not self._ctrl_future.done():
                 if self._ctrl_polls % 20 == 1:
                     self.get_logger().info(f"Waiting for switch_controller (t+{self._ctrl_polls * 0.5:.0f}s)...")

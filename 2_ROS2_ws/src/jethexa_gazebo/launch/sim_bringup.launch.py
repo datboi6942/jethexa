@@ -3,8 +3,9 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, TimerAction
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -104,12 +105,51 @@ def generate_launch_description():
         output='both',
     )
 
+    # World camera (empty.world overview_camera, topic /camera/image) exposed as
+    # /camera/image_raw so the snapshot() MCP tool reads frames over rosbridge.
+    camera_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='camera_bridge',
+        arguments=['/camera/image_raw@sensor_msgs/msg/Image[ignition.msgs.Image'],
+        emulate_tty=True,
+        output='both',
+    )
+
     spawn_robot = ExecuteProcess(
         cmd=['ros2', 'run', 'ros_gz_sim', 'create',
              '-topic', 'robot_description',
              '-name', 'jethexa',
-              '-z', '0.120'],
+              '-z', '0.03'],
         output='screen',
+    )
+
+    joint_state_spawner = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['joint_state_broadcaster', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
+        emulate_tty=True,
+        output='both',
+    )
+
+    jtc_spawner = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['joint_trajectory_controller', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
+        emulate_tty=True,
+        output='both',
+    )
+
+    sim_stand_up_node = Node(
+        package='jethexa_controller',
+        executable='sim_stand_up',
+        name='sim_stand_up',
+        emulate_tty=True,
+        output='both',
+        arguments=['--ros-args', '--log-level', 'info'],
+        parameters=[{
+            'exit_after_stand': True,
+        }],
     )
 
     controller_node = Node(
@@ -140,15 +180,48 @@ def generate_launch_description():
         condition=IfCondition(rviz),
     )
 
+    # ROS bridge (ws://localhost:9090) + rosapi for external tooling: the
+    # ros-mcp MCP server and opencode plugins introspect topics/services
+    # through rosbridge instead of docker exec gymnastics.
+    rosbridge = Node(
+        package='rosbridge_server',
+        executable='rosbridge_websocket',
+        name='rosbridge_websocket',
+        output='screen',
+        parameters=[{'port': 9090}],
+    )
+
+    rosapi = Node(
+        package='rosapi',
+        executable='rosapi_node',
+        name='rosapi',
+        output='screen',
+    )
+
     return LaunchDescription([
         declare_headless,
         declare_rviz,
         declare_log_level,
+        rosbridge,
+        rosapi,
         robot_state_pub,
         clock_bridge,
+        camera_bridge,
         ignition,
         ignition_headless,
         TimerAction(period=6.0, actions=[spawn_robot]),
-        TimerAction(period=8.0, actions=[controller_node]),
-        TimerAction(period=28.0, actions=[rviz_node]),
+        TimerAction(period=12.0, actions=[joint_state_spawner]),
+        TimerAction(period=20.0, actions=[jtc_spawner]),
+        TimerAction(period=22.0, actions=[sim_stand_up_node]),
+        # Handoff is completion-driven, not a fixed timer: sim_stand_up exits
+        # when the stand is complete (exit_after_stand=True), so controller_node
+        # only starts once stand-up has actually finished — no overlap between
+        # the two trajectory publishers at 50 Hz.
+        RegisterEventHandler(
+            OnProcessExit(
+                target_action=sim_stand_up_node,
+                on_exit=[controller_node],
+            )
+        ),
+        TimerAction(period=34.0, actions=[rviz_node]),
     ])

@@ -60,15 +60,21 @@ set_leg_position(leg_id, position): Inverse kinematics (2-link planar solver). T
 
 Cartesian Support Polygon: The verified stable footprint (LF, LM, LR, RR, RM, RF) is: [(163.6, 150.8), (0.0, 193.5), (-163.6, 150.8), (-163.6, -150.8), (0.0, -193.5), (163.6, -150.8)].
 
-Phase 1: Simulation Physics Initialization (sim_stand_up.py)
+Phase 1: Simulation Physics Initialization (sim_stand_up.py) [IMPLEMENTED]
 Problem: Gazebo spawns the URDF with 0.0 default joint states. This contorts the legs, causing the physics engine to violently collapse the robot.
 Solution Paradigm:
 
-The robot is spawned flat on the floor (-z 0.03 in spawn_entity.launch.py) [1].
+The robot is spawned flat on the floor (-z 0.03 in sim_bringup.launch.py and spawn_jethexa.launch.py).
 
-A custom ROS 2 node (sim_stand_up.py) runs on startup, initializing the Cartesian BASE_FOOTPRINT at Z_SQUAT = 0.0.
+A standalone ROS 2 node (sim_stand_up.py in jethexa_controller) runs on startup. It self-patches the sim bridge (config.set_simulate(True), init_sim, serial_servo monkey-patch, 50Hz flush timer — mirrors controller_node._setup_simulation()).
 
-The node interpolates Z down to Z_STAND = -80.0 at 50Hz, pushing the (X,Y,Z) targets through the kinematics.py IK solver, smoothly lifting the chassis off the floor to establish a 1:1 physics baseline.
+The node polls /controller_manager/list_controllers async until joint_trajectory_controller state == 'active', then starts the interpolation (preventing the "snap to collapsed pose then stand" double-transient).
+
+It interpolates Cartesian Z from Z_SQUAT=0.0mm to Z_STAND=-80.0mm at 50Hz (-1mm/tick, 1.6s ramp) using the verified BASE_FOOTPRINT (X,Y) targets, solved via kinematics.set_leg_position(), published through x_joint_control.set_multi_joints()'s SIMULATE fast-path.
+
+After settling for settle_time (2s default), the node EXITS (param exit_after_stand:=false to hold). The JTC's open_loop_control holds the last commanded (stand) pose until controller_node takes over.
+
+Entry point: sim_stand_up = jethexa_controller.sim_stand_up:main in setup.py.
 
 Simulation Architecture
 Critical Gotchas (ALL verified — skipping any breaks the sim)
@@ -80,7 +86,7 @@ System plugin path: IGN_GAZEBO_SYSTEM_PLUGIN_PATH=/opt/ros/humble/lib.
 
 Physics: ODE engine at max_step_size 0.002 (500Hz).
 
-Launch timing: Spawn robot t+6s, joint_state_broadcaster t+12s, joint_trajectory_controller t+20s, controller_node t+24s.
+Launch timing: Spawn robot t+6s, joint_state_broadcaster t+12s, joint_trajectory_controller t+20s, sim_stand_up t+22s, controller_node t+30s, rviz t+34s.
 
 Sim Bridge (How Joint Commands Reach Gazebo)
 controller_node.py:_setup_simulation() sets config.SIMULATE = True and replaces x_joint_control.serial_servo with sim_servo_bridge.
@@ -97,7 +103,7 @@ GPIO direction control: GPIO 17, GPIO 27 — toggled for half-duplex switching.
 Servo tick range: 0–1000, center=500.
 
 Known Issues
-Gazebo Spawn Offset Height: Ensure spawn_entity.py is called with -z offset (e.g., -z 0.03) in launch files to ensure the robot chassis rests on the ground safely while sim_stand_up.py spins up [1].
+Gazebo Spawn Offset Height: Set -z 0.03 in both sim_bringup.launch.py and spawn_jethexa.launch.py so the robot chassis rests on the ground safely while sim_stand_up.py spins up [DONE].
 
 No test infrastructure. Verify changes by launching sim and checking logs.
 

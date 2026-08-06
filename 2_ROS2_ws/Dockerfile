@@ -49,6 +49,14 @@ RUN git clone --branch humble --depth 1 \
 COPY scripts/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+# ROS bridge for external tooling (ros-mcp MCP server, opencode plugins):
+# rosbridge_websocket (ws://localhost:9090) + rosapi. Separate layer so the
+# expensive gz_ros2_control overlay layers above stay cached on rebuilds.
+RUN apt-get update -qq \
+    && apt-get install -y -qq \
+        ros-humble-rosbridge-suite \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /ws
 
 ENTRYPOINT ["/entrypoint.sh"]
