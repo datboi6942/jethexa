@@ -9,18 +9,13 @@ import math
 import threading
 import itertools
 from scipy.spatial.transform import Rotation as R
-from jethexa_controller import config, x_joint_control, kinematics_api, build_in_pose
+from jethexa_controller import config, x_joint_control, kinematics_api, build_in_pose, constants
 from .run_actionset import do_action, actionset_runner
 from jethexa_controller_interfaces.msg import Pose
 from jethexa_sdk import pwm_servo, serial_servo
 from .moving_controller import MovingGenerator, MovingParams, CmdVelGenerator, CmdVelParams
 from .pose_transformer import PoseTransformer, PoseTransformerParams
 import geometry_msgs.msg
-
-X1 = 93.60
-Y1 = 50.805
-X2 = 0.0
-Y2 = 73.535
 
 
 class JetHexa:
@@ -87,9 +82,8 @@ class JetHexa:
         """
         The thread loop that actually performs the specific action
         """
-        t1 = time.perf_counter() + 0.02
+        t1 = time.perf_counter() + constants.CONTROL_LOOP_PERIOD
         t3 = time.perf_counter()
-        os.system("sudo renice -n -19 -p " + str(os.getpid()))
         while self.loop_enable:
             # run the action group
             try:
@@ -103,8 +97,9 @@ class JetHexa:
                         t = time.perf_counter() + duration
                         do_action(act)
                         rospy.sleep(max(duration - 0.01, 0.01))
-                        while t > time.perf_counter() and not self.stopping: 
-                            pass
+                        remaining = t - time.perf_counter()
+                        if remaining > 0:
+                            self.stopping.wait(remaining)
                     self.cur_actionset_runner = None
             except Exception as e:
                 rospy.logerr("RUN ACTION " + str(e))
@@ -149,7 +144,7 @@ class JetHexa:
                 self.cur_pose_transformer = None
 
             # process the gait
-            # Before stopping movement, PuppyPi will complete the current step, which can simplify the logic.
+            # Before stopping movement, JetHexa will complete the current step, which can simplify the logic.
             # Of course, the gait path can always be recalculated and updated in real time, but this brings some other problems.
             # Therefore we make the robot stop after completing its step
             params = None
@@ -172,35 +167,28 @@ class JetHexa:
                 #rospy.logerr("TRAVELNG " + str(e))
                 self.cur_moving_generator = None
 
-            #time.sleep(0.01)
-            #while True:
-            #    t2 = time.perf_counter()
-            #    if t2 > t1:
-            #        t1 = t2 + 0.02
-            #        break
             # apply new posture
             if pose is not self.pose:
                 try:
-                    self.set_pose_base(pose, 0.02, pseudo=(moving_pose is not None), update_pose=True)
+                    self.set_pose_base(pose, constants.CONTROL_LOOP_PERIOD, pseudo=(moving_pose is not None), update_pose=True)
                     self.transform = transform
-                    print(self.transform)
                 except Exception as e:
                     rospy.logerr("POSE " + str(e))
                     self.cur_pose_transformer = None
 
             if moving_pose is not None:
                 try:
-                    self.set_pose_base(moving_pose, 0.02, pseudo=False, update_pose=False)
+                    self.set_pose_base(moving_pose, constants.CONTROL_LOOP_PERIOD, pseudo=False, update_pose=False)
                     self.transform = transform
                     if isinstance(params, CmdVelParams):
                         self.linear_x = params.velocity_x / 1000.0
                         self.linear_y = params.velocity_y / 1000.0
                         self.angular_z = params.angular_z
                         yaw = self.real_pose_yaw if self.real_pose_yaw else self.pose_yaw
-                        x = math.cos(yaw) * (self.linear_x) * 0.02 - math.sin(yaw) * self.linear_y * 0.02;
-                        y = math.sin(yaw) * (self.linear_x) * 0.02 + math.cos(yaw) * self.linear_y * 0.02;
+                        x = math.cos(yaw) * (self.linear_x) * constants.CONTROL_LOOP_PERIOD - math.sin(yaw) * self.linear_y * constants.CONTROL_LOOP_PERIOD;
+                        y = math.sin(yaw) * (self.linear_x) * constants.CONTROL_LOOP_PERIOD + math.cos(yaw) * self.linear_y * constants.CONTROL_LOOP_PERIOD;
                         self.position = self.position[0] + x, self.position[1] + y, self.position[2]
-                        self.pose_yaw += self.angular_z * 0.02
+                        self.pose_yaw += self.angular_z * constants.CONTROL_LOOP_PERIOD
                 except Exception as e:
                     rospy.logerr("MOVING_POSE " + str(e))
                     self.cur_moving_generator = None
@@ -221,7 +209,7 @@ class JetHexa:
                 else:
                     self.voltage_timer = time.time() + 5.0
                     self.voltage = 0
-            rospy.sleep(0.02)
+            rospy.sleep(constants.CONTROL_LOOP_PERIOD)
 
 
     def stop_running(self, timeout=0, callback=None):
@@ -333,7 +321,7 @@ class JetHexa:
         :return: None
         """
         # set new robot posture
-        self.set_pose_base(kinematics_api.transform_quat(translate, quaternion), duration) 
+        self.set_pose_base(kinematics_api.transform_quat(self.pose, translate, quaternion), duration) 
     
 
     def transform_absolutely(self, translate, euler, duration):
@@ -380,25 +368,6 @@ class JetHexa:
             with self.lock:
                 generator.send(None)
                 self.new_moving_generator = generator
-        # print(twist)
-        # freq = 1.0 / (self.cmd_period * 6) # step frequency per second
-        # if linear_x == 0:
-        #     angular = angular_z / freq
-        #     self.set_step_mode(self.cmd_gait, 0,  self.cmd_height, 0, angular, self.cmd_period, repeat=0)
-        # elif angular_z == 0: 
-        #     stride = linear_x / freq # stride in meter
-        #     print(freq, stride)
-        #     self.set_step_mode(self.cmd_gait, stride,  self.cmd_height, 0, 0, self.cmd_period, repeat=0)
-        # elif angular_z != 0 and linear_x != 0:
-        #     angular = angular_z / freq
-        #     angular = (angular / math.radians(10))
-        #     print(angular)
-        #     stride = linear_x / freq # stride in meter 
-        #     self.set_step_mode(self.cmd_gait, stride,  self.cmd_height, 0, angular, self.cmd_period, repeat=0)
-        # else:
-        #     print("KJLKDFJKLSDJKLF")
-        #     self.stop_running(timeout=None)
-
 
     def set_step_mode(self,
                       gait,

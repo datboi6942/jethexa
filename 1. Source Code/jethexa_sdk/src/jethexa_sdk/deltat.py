@@ -43,7 +43,7 @@ class DeltaT():
         self.start_time = None
 
     def __call__(self):
-        ts = time.time()
+        ts = time.monotonic()
         # ts is now valid
         if self.start_time is None:  # 1st call: self.start_time is invalid
             self.start_time = ts

@@ -152,10 +152,10 @@ class JoystickControlNode:
     def laxis_u_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 1
-            self.direction, self.roatate, self.stride = 0, 0, BIG_STEP
+            self.direction, self.rotate, self.stride = 0, 0, BIG_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -163,10 +163,10 @@ class JoystickControlNode:
     def laxis_d_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 1
-            self.direction, self.roatate, self.stride = math.radians(180), 0, BIG_STEP
+            self.direction, self.rotate, self.stride = math.radians(180), 0, BIG_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -174,10 +174,10 @@ class JoystickControlNode:
     def laxis_l_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 1
-            self.direction, self.roatate, self.stride = math.radians(90), 0, BIG_STEP
+            self.direction, self.rotate, self.stride = math.radians(90), 0, BIG_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -185,10 +185,10 @@ class JoystickControlNode:
     def laxis_r_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 1
-            self.direction, self.roatate, self.stride = math.radians(270), 0, BIG_STEP
+            self.direction, self.rotate, self.stride = math.radians(270), 0, BIG_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -196,10 +196,10 @@ class JoystickControlNode:
     def hat_xu_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 2
-            self.direction, self.roatate, self.stride = 0, 0, SMALL_STEP
+            self.direction, self.rotate, self.stride = 0, 0, SMALL_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -207,10 +207,10 @@ class JoystickControlNode:
     def hat_xd_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 2
-            self.direction, self.roatate, self.stride = math.radians(180), 0, SMALL_STEP
+            self.direction, self.rotate, self.stride = math.radians(180), 0, SMALL_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -218,10 +218,10 @@ class JoystickControlNode:
     def hat_yl_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 2
-            self.direction, self.roatate, self.stride = math.radians(90), 0, SMALL_STEP
+            self.direction, self.rotate, self.stride = math.radians(90), 0, SMALL_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -229,10 +229,10 @@ class JoystickControlNode:
     def hat_yr_callback(self, new_state):
         if new_state == ButtonState.Pressed:
             self.gait = 2
-            self.direction, self.roatate, self.stride = math.radians(270), 0, SMALL_STEP
+            self.direction, self.rotate, self.stride = math.radians(270), 0, SMALL_STEP
             self.do_movement = True
         elif new_state == ButtonState.Released:
-            self.direction, self.roatate, self.stride = 0, 0, 0
+            self.direction, self.rotate, self.stride = 0, 0, 0
             self.do_movement = True
         else:
             pass
@@ -285,10 +285,10 @@ class JoystickControlNode:
         #print(axes)
         #print(axes)
         # 摇杆 ad 值转为 bool 值
-        laxis_l, laxis_r = 1 if axes['ly'] > 0.5 else 0, 1 if axes['ly'] < -0.5 else 0
-        laxis_u, laxis_d = 1 if axes['lx'] > 0.5 else 0, 1 if axes['lx'] < -0.5 else 0
-        raxis_l, raxis_r = 1 if axes['ry'] > 0.5 else 0, 1 if axes['ry'] < -0.5 else 0
-        raxis_u, raxis_d = 1 if axes['rx'] > 0.5 else 0, 1 if axes['rx'] < -0.5 else 0
+        laxis_l, laxis_r = 1 if axes['lx'] > 0.5 else 0, 1 if axes['lx'] < -0.5 else 0
+        laxis_u, laxis_d = 1 if axes['ly'] > 0.5 else 0, 1 if axes['ly'] < -0.5 else 0
+        raxis_l, raxis_r = 1 if axes['rx'] > 0.5 else 0, 1 if axes['rx'] < -0.5 else 0
+        raxis_u, raxis_d = 1 if axes['ry'] > 0.5 else 0, 1 if axes['ry'] < -0.5 else 0
 
         # 方向帽的 ad 值转为 bool 值
         hat_y, hat_x = hat

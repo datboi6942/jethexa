@@ -26,9 +26,8 @@ class Fusion(object):
     Class provides sensor fusion allowing heading, pitch and roll to be extracted. This uses the Madgwick algorithm.
     The update method must be called peiodically. The calculations take 1.6mS on the Pyboard.
     '''
-    declination = 0  # Optional offset for true north. A +ve value adds to heading
-
-    def __init__(self):
+    def __init__(self, timestep=0.01, declination=0):
+        self.declination = declination  # Optional offset for true north. A +ve value adds to heading
         self.magbias = (0, 0, 0)  # local magnetic bias factors: set from calibration
         self.deltat = DeltaT()  # Time between updates
         self.q = [1.0, 0.0, 0.0, 0.0]  # vector to hold quaternion

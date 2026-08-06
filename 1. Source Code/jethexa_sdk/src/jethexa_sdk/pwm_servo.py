@@ -10,7 +10,7 @@ class PWMServo:
                  gpio = 32, 
                  min_position=500,
                  max_position=2500,
-                 min_duration=0.02,
+                 min_duration=20,
                  max_duration=30000,
                  deviation=0):
 
@@ -87,7 +87,7 @@ class PWMServo:
         :param new_deviation:
         :return:
         """
-        if not -300 < new_deviation < 300:
+        if not -300 <= new_deviation <= 300:
             raise ValueError("new deviation out range. it must be betweent -300~300")
         else:
             self.deviation = int(new_deviation)

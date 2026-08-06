@@ -1,5 +1,6 @@
 import math
 from jethexa_controller import kinematics_api
+from jethexa_controller.constants import CONTROL_LOOP_PERIOD
 
 class PoseTransformerParams:
     def __init__(self, **kwargs):
@@ -16,7 +17,7 @@ def PoseTransformer(params:PoseTransformerParams):
     :param rotation: Tuple of Euler angle, 'xyz'
     :param duration: The time taken to complete this transformation
     """
-    div_num = max(math.ceil(params.duration / 0.02), 1)# compute how many steps it can be divided into, and there is one step at least. 
+    div_num = max(math.ceil(params.duration / CONTROL_LOOP_PERIOD), 1)# compute how many steps it can be divided into, and there is one step at least. 
 
     # The total amount of transformation to be performed in this transformation 
     x, y, z = params.translation

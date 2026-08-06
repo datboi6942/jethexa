@@ -13,7 +13,7 @@ from jethexa_controller_interfaces.srv import SetPose2, SetPose2Request, SetPose
 from jethexa_controller_interfaces.srv import PoseTransform, PoseTransformRequest, PoseTransformResponse
 #
 import jethexa_sdk.buzzer as buzzer
-from jethexa_controller import jethexa, build_in_pose, config
+from jethexa_controller import jethexa, build_in_pose
 from jethexa_controller.z_voltage_publisher import VoltagePublisher
 from jethexa_controller.z_joint_states_publisher import JointStatesPublisher
 import geometry_msgs.msg
@@ -37,6 +37,7 @@ class jethexaControlNode:
         # robot posture setting service
         self.set_pose1_srv = rospy.Service("~set_pose_1", SetPose1, self.set_pose1_cb) # set the robot posture through the posture name, "DEFAULT_POSE" "DEFAULT_POSE_M"
         self.set_pose2_srv = rospy.Service("~set_pose_2", SetPose2, self.set_pose2_cb) # set the robot posture through six foothold coordinates 
+        self.pose_transform_srv = rospy.Service("~pose_transform", PoseTransform, self.pose_transform_1_cb) # set the robot posture through translation and quaternion rotation 
 
         # transform the robot posture
         # transform the robot posture through translation and Euler angle rotation. It belongs to relative transformation, and the rotation order is RPY
@@ -161,17 +162,17 @@ class jethexaControlNode:
 
     def set_leg_absolute_cb(self, leg_pos: jetmsg.LegPosition):
         leg_id = leg_pos.leg_id
-        leg_pos = leg_pos.position.x, leg_pos.position.y, leg_pos.position.z
         duration = leg_pos.duration
-        self.controller.set_leg_position(leg_id, leg_pos, duration)
+        position = leg_pos.position.x, leg_pos.position.y, leg_pos.position.z
+        self.controller.set_leg_position(leg_id, position, duration)
 
 
     def set_leg_relatively_cb(self, leg_pos: jetmsg.LegPosition):
         leg_id = leg_pos.leg_id
         duration = leg_pos.duration
-        leg_pos = leg_pos.position.x, leg_pos.position.y, leg_pos.position.z
+        offset = leg_pos.position.x, leg_pos.position.y, leg_pos.position.z
         cur_pos = list(self.controller.pose[leg_id - 1])
-        new_pos = cur_pos[0] + leg_pos[0], cur_pos[1] + leg_pos[1], cur_pos[2] + leg_pos[2]
+        new_pos = cur_pos[0] + offset[0], cur_pos[1] + offset[1], cur_pos[2] + offset[2]
         self.controller.set_leg_position(leg_id, new_pos, duration)
 
 
@@ -236,7 +237,7 @@ class jethexaControlNode:
         except Exception as e:
             rospy.logerr(str(e))
             rsp.result = -1
-            rsp.msg = str(e)
+            rsp.message = str(e)
         finally:
             return rsp
 
@@ -245,11 +246,11 @@ class jethexaControlNode:
         rsp = SetPose2Response()
         try:
             pose = [(point.x, point.y, point.z) for point in req.pose]
-            self.controller.set_pose(pose, req.duration, interrupt=req.interrupt)
+            self.controller.set_pose(pose, ((0.0, 0.0, 120.0), (0.0, 0.0, 0.0)), req.duration, interrupt=req.interrupt)
         except Exception as e:
             rospy.logerr(str(e))
             rsp.result = -1
-            rsp.msg = str(e)
+            rsp.message = str(e)
         return rsp
     
     def set_pose_euler_cb(self, msg: jetmsg.Pose):
@@ -257,14 +258,19 @@ class jethexaControlNode:
             (msg.position.x, msg.position.y, msg.position.z), 
             (msg.orientation.roll, msg.orientation.pitch, msg.orientation.yaw), 0.4)
 
-    def pose_transform_1_cb(self, msg: PoseTransformRequest):
-        translation = msg.translation
-        rotation = msg.rotation
-        duration = msg.duration
+    def pose_transform_1_cb(self, req: PoseTransformRequest):
+        rsp = PoseTransformResponse()
         try:
-            self.controller.transform_pose(translation, rotation, duration)
+            t = req.transform
+            translate = (t.translation.x, t.translation.y, t.translation.z)
+            quaternion = (t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w)
+            duration = req.duration
+            self.controller.transform_pose(translate, quaternion, duration)
         except Exception as e:
             rospy.logerr(str(e))
+            rsp.result = -1
+            rsp.message = str(e)
+        return rsp
 
     def pose_transform_euler_cb(self, msg: jetmsg.TransformEuler):
         translation = msg.translation.x, msg.translation.y, msg.translation.z
@@ -278,7 +284,8 @@ class jethexaControlNode:
 
     def run_action_set_sub_cb(self, msg: jetmsg.RunActionSet):
         rospy.loginfo("{}, {}".format(msg.action_path, msg.repeat))
-        file_path = '/home/hiwonder/ActionSets/' + msg.action_path if msg.default_path else msg.action_path
+        action_sets_path = rospy.get_param('~action_sets_path', '/home/hiwonder/ActionSets')
+        file_path = action_sets_path + '/' + msg.action_path if msg.default_path else msg.action_path
         self.controller.run_action_set(file_path, msg.repeat)
 
 

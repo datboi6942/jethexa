@@ -111,7 +111,7 @@ def serial_servo_write_multi_cmd(cmd, data):
     serialHandle.write(bufs)
 
 
-def serial_serro_wirte_cmd(id=None, w_cmd=None, dat1=None, dat2=None):
+def serial_servo_write_cmd(id=None, w_cmd=None, dat1=None, dat2=None):
     '''
     写指令
     :param id:
@@ -147,11 +147,6 @@ def serial_serro_wirte_cmd(id=None, w_cmd=None, dat1=None, dat2=None):
     # checksum
     buf.append(checksum(buf))
 
-    # for b in buf:
-    #     print(int(b), end=', ')
-    # print()
-    # send
-    #print(buf)
     serialHandle.write(buf)
 
 
@@ -202,7 +197,6 @@ def serial_servo_get_rmsg(cmd):
                 return None
         except BaseException as e:
             return None
-            print(e)
     else:
         serialHandle.flushInput()  # Clear receive cache
         return None

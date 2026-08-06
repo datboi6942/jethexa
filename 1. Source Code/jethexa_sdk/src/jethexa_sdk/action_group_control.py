@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # encoding: utf-8
 import os
-import sys
 import time
 import sqlite3 as sql
-from .serial_servo import set_position, stop
+from .serial_servo import set_position
 
 #actions liabrary edited on PC software 
 
@@ -53,12 +52,18 @@ def runAction(actNum, lock_servos=''):
 
     actNum = "/home/hiwonder/ActionSets/" + actNum + ".d6a"
 
-    if os.path.exists(actNum) is True:
+        if os.path.exists(actNum) is True:
         if runningAction is False:
             runningAction = True
             ag = sql.connect(actNum)
             cu = ag.cursor()
             cu.execute("select * from ActionGroup")
+            if isinstance(lock_servos, str) and lock_servos:
+                lock_ids = {int(k): v for k, v in (item.split(':') for item in lock_servos.split(',') if ':' in item)}
+            elif isinstance(lock_servos, dict):
+                lock_ids = {int(k): v for k, v in lock_servos.items()}
+            else:
+                lock_ids = {}
             while True:
                 act = cu.fetchone()
                 if stop_action:
@@ -66,10 +71,11 @@ def runAction(actNum, lock_servos=''):
                     break
                 if act is not None:
                     for i in range(0, len(act) - 2, 1):
-                        if str(i + 1) in lock_servos:
-                            set_position(i + 1, lock_servos[str(i + 1)], act[1])
+                        servo_id = i + 1
+                        if servo_id in lock_ids:
+                            set_position(servo_id, lock_ids[servo_id], act[1])
                         else:
-                            set_position(i + 1, act[2 + i], act[1])
+                            set_position(servo_id, act[2 + i], act[1])
                     for j in range(int(act[1]/50)):
                         if stop_action:
                             stop_action_group = True

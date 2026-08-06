@@ -14,7 +14,7 @@ def set_position(servo_id, pos, duration):
     pos = 1000 if pos > 1000 else pos
     pos = 0 if pos < 0 else pos
     duration = 0 if duration < 0 else duration
-    serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_MOVE_TIME_WRITE, pos, duration)
+    serial_servo_write_cmd(servo_id, LOBOT_SERVO_MOVE_TIME_WRITE, pos, duration)
 
 
 def set_multi_position(data):
@@ -42,7 +42,7 @@ def set_deviation(servo_id, d):
         return
     if d < -200 or d > 200:
         return
-    if serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_ANGLE_OFFSET_ADJUST, d) is None:
+    if serial_servo_write_cmd(servo_id, LOBOT_SERVO_ANGLE_OFFSET_ADJUST, d) is None:
         pass
 
 
@@ -53,7 +53,7 @@ def stop(servo_id=None):
     :param servo_id:
     :return:
     """
-    serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_MOVE_STOP)
+    serial_servo_write_cmd(servo_id, LOBOT_SERVO_MOVE_STOP)
 
 
 def set_id(old_id, new_id):
@@ -62,7 +62,7 @@ def set_id(old_id, new_id):
     :param old_id:
     :param new_id:
     """
-    serial_serro_wirte_cmd(old_id, LOBOT_SERVO_ID_WRITE, new_id)
+    serial_servo_write_cmd(old_id, LOBOT_SERVO_ID_WRITE, new_id)
 
 
 def read_id(servo_id=None, count=100):
@@ -90,7 +90,7 @@ def save_deviation(servo_id):
     :param servo_id: the id of the servo you want to control
     :return:
     """
-    serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_ANGLE_OFFSET_WRITE)
+    serial_servo_write_cmd(servo_id, LOBOT_SERVO_ANGLE_OFFSET_WRITE)
 
 
 def read_deviation(servo_id, count=100):
@@ -116,7 +116,7 @@ def set_angle_limit(servo_id, low, high):
     :param high:
     :return:
     """
-    serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_ANGLE_LIMIT_WRITE, low, high)
+    serial_servo_write_cmd(servo_id, LOBOT_SERVO_ANGLE_LIMIT_WRITE, low, high)
 
 
 def read_angle_limit(servo_id, count=100):
@@ -134,7 +134,7 @@ def read_angle_limit(servo_id, count=100):
 
 
 def set_vin_limit(servo_id, low, high):
-    serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_VIN_LIMIT_WRITE, low, high)
+    serial_servo_write_cmd(servo_id, LOBOT_SERVO_VIN_LIMIT_WRITE, low, high)
 
 
 def read_vin_limit(servo_id, count=100):
@@ -147,7 +147,7 @@ def read_vin_limit(servo_id, count=100):
 
 
 def set_max_temp(servo_id, m_temp):
-    serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_TEMP_MAX_LIMIT_WRITE, m_temp)
+    serial_servo_write_cmd(servo_id, LOBOT_SERVO_TEMP_MAX_LIMIT_WRITE, m_temp)
 
 
 def read_temp_limit(servo_id, count=100):
@@ -194,11 +194,11 @@ def reset_pos(old_id):
     """
     set_deviation(old_id, 0)  # clear deviation
     time.sleep(0.1)
-    serial_serro_wirte_cmd(old_id, LOBOT_SERVO_MOVE_TIME_WRITE, 500, 100)  # middle point
+    serial_servo_write_cmd(old_id, LOBOT_SERVO_MOVE_TIME_WRITE, 500, 100)  # middle point
 
 
 def load_or_unload_write(servo_id, new_state):
-    serial_serro_wirte_cmd(servo_id, LOBOT_SERVO_LOAD_OR_UNLOAD_WRITE, new_state)
+    serial_servo_write_cmd(servo_id, LOBOT_SERVO_LOAD_OR_UNLOAD_WRITE, new_state)
 
 
 def load_or_unload_read(servo_id, count=100):

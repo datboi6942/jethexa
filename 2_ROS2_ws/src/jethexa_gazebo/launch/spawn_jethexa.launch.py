@@ -85,36 +85,28 @@ def generate_launch_description():
         parameters=[robot_description, {'use_sim_time': True}],
     )
 
+    clock_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='clock_bridge',
+        arguments=['/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock'],
+        emulate_tty=True,
+        output='both',
+    )
+
     spawn_robot = ExecuteProcess(
         cmd=['ros2', 'run', 'ros_gz_sim', 'create',
              '-topic', 'robot_description',
              '-name', 'jethexa',
-             '-z', '0.3'],
+             '-z', '0.120'],
         output='screen',
-    )
-
-    joint_state_spawner = Node(
-        package='controller_manager',
-        executable='spawner',
-        arguments=['joint_state_broadcaster', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
-        emulate_tty=True,
-        output='both',
-    )
-
-    jtc_spawner = Node(
-        package='controller_manager',
-        executable='spawner',
-        arguments=['joint_trajectory_controller', '--switch-timeout', '9', '--controller-manager', '/controller_manager'],
-        emulate_tty=True,
-        output='both',
     )
 
     return LaunchDescription([
         declare_headless,
         robot_state_pub,
+        clock_bridge,
         ignition,
         ignition_headless,
         TimerAction(period=6.0, actions=[spawn_robot]),
-        TimerAction(period=12.0, actions=[joint_state_spawner]),
-        TimerAction(period=20.0, actions=[jtc_spawner]),
     ])

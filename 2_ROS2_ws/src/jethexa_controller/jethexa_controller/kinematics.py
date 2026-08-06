@@ -220,33 +220,35 @@ def cmd_vel_aep_pep(cur_pose, aep_offset_x, aep_offset_y, frac_theta_2_sin, frac
 
 def cmd_vel_new_point(gait, height, phase, aep, pep):
     num_legs = 6
+    phase_norm = (phase % (2 * math.pi)) / (2 * math.pi)
 
     if gait == 1:
-        swing_legs = int((phase / (2 * math.pi) * num_legs)) % num_legs
-        swing_legs = [swing_legs]
+        swing_frac = 1.0 / num_legs
     elif gait == 2:
-        group = int((phase / (2 * math.pi) * 2)) % 2
-        if group == 0:
-            swing_legs = [0, 2, 4]
-        else:
-            swing_legs = [1, 3, 5]
+        swing_frac = 0.5
     else:
         _ensure_logger()
-        _throttled.warn('gait_unknown_cmdvel', 'cmd_vel_new_point: unknown gait {} — empty swing legs, robot will not move', gait)
-        swing_legs = []
-
-    phase_norm = (phase % (2 * math.pi)) / (2 * math.pi)
-    t = phase_norm
+        _throttled.warn('gait_unknown_cmdvel', 'cmd_vel_new_point: unknown gait {} — returning default pose', gait)
+        return [tuple(p) for p in aep]
 
     result = []
     for i in range(num_legs):
-        if i in swing_legs:
-            frac = t
+        if gait == 1:
+            leg_phase_norm = (phase_norm - i * swing_frac) % 1.0
+        elif gait == 2:
+            leg_phase_norm = (phase_norm + (i % 2) * 0.5) % 1.0
+
+        if leg_phase_norm < swing_frac:
+            frac = leg_phase_norm / swing_frac
+            x = pep[i][0] + (aep[i][0] - pep[i][0]) * frac
+            y = pep[i][1] + (aep[i][1] - pep[i][1]) * frac
+            z = aep[i][2] + height * math.sin(math.pi * frac)
+        else:
+            frac = (leg_phase_norm - swing_frac) / (1.0 - swing_frac)
             x = aep[i][0] + (pep[i][0] - aep[i][0]) * frac
             y = aep[i][1] + (pep[i][1] - aep[i][1]) * frac
-            z = aep[i][2] + height * math.sin(math.pi * frac)
-            result.append((x, y, z))
-        else:
-            result.append(tuple(pep[i]))
+            z = aep[i][2]
+
+        result.append((x, y, z))
 
     return result

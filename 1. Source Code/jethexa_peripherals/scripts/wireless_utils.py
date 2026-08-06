@@ -15,22 +15,30 @@ def split_to_dict(info):
     return info_dict
 
 def dev_info(ifname):
-    cmd = "iw dev {} info".format(ifname)
-    info = subprocess.check_output(cmd, shell=True)
-    info = str(info, encoding='utf8').replace('\t', '').replace(':', '').replace(', ', ',').split('\n')
-    info = split_to_dict(info)
-    return info
+    try:
+        cmd = ["iw", "dev", ifname, "info"]
+        info = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=5)
+        info = str(info, encoding='utf8').replace('\t', '').replace(':', '').replace(', ', ',').split('\n')
+        info = split_to_dict(info)
+        return info
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
+        return {}
 
 def dev_link(ifname):
-    cmd = "iw dev {} link".format(ifname)
-    link = subprocess.check_output(cmd, shell=True)
-    link = str(link, encoding='utf8').replace('\t', '').replace(':', '').replace(', ', ',').split('\n')
-    link = split_to_dict(link)
-    return link
+    try:
+        cmd = ["iw", "dev", ifname, "link"]
+        link = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=5)
+        link = str(link, encoding='utf8').replace('\t', '').replace(':', '').replace(', ', ',').split('\n')
+        link = split_to_dict(link)
+        return link
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
+        return {}
 
 def dev_state(ifname):
     state = {'mode':'None', 'ssid':'None'}
     info = dev_info(ifname)
+    if not info or 'type' not in info:
+        return state
     mode = 'STA' if info['type'] != 'AP' else 'AP'
     if mode == 'AP':
         if 'ssid' in info:
@@ -39,7 +47,7 @@ def dev_state(ifname):
     else:
         link = dev_link(ifname)
         if 'SSID' in link:
-            state['ssid'] = dev_link(ifname)['SSID']
+            state['ssid'] = link['SSID']
             state['mode'] = 'STA'
     return state
 

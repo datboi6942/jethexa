@@ -1,3 +1,5 @@
-rgb = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white": (255, 255, 255), "black": (0, 0, 0)}
+from jethexa_sdk.colors import colors as _colors, colors_bgr as _colors_bgr
 
-bgr = {"red": (0, 0, 255), "green": (0, 255, 0), "blue": (255, 0, 0), "white": (255, 255, 255), "black": (0, 0, 0)}
+rgb = {k.lower(): v for k, v in _colors.items() if k in ('RED', 'GREEN', 'BLUE', 'WHITE', 'BLACK')}
+
+bgr = {k.lower(): v for k, v in _colors_bgr.items() if k in ('RED', 'GREEN', 'BLUE', 'WHITE', 'BLACK')}

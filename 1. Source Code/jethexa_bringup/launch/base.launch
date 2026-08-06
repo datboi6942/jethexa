@@ -1,14 +1,21 @@
 <launch>
+	<arg name="odom_enable" default="false"/>
+	<arg name="imu_freq" default="50"/>
+	<arg name="imu_start_publish" default="false"/>
+	<arg name="joy_enable" default="true"/>
+	<arg name="cam_enable" default="true"/>
+	<arg name="tf_enable" default="false"/>
+
 	<include file="$(find jethexa_bringup)/launch/rosbridge.launch"></include>
 	<include file="$(find jethexa_description)/launch/description.launch"></include>
-	<include file="$(find jethexa_peripherals)/launch/joystick_control.launch"></include>
+	<include file="$(find jethexa_peripherals)/launch/joystick_control.launch" if="$(arg joy_enable)"></include>
 	<include file="$(find jethexa_peripherals)/launch/oled_display.launch" />
 	<include file="$(find jethexa_controller)/launch/jethexa_controller.launch">
-		<arg name="odom_enable" value="false" />
+		<arg name="odom_enable" value="$(arg odom_enable)" />
 	</include>
 	<include file="$(find jethexa_peripherals)/launch/imu.launch">
-		<arg name="freq" value="50" />
-		<arg name="start_publish" value="false" />
+		<arg name="freq" value="$(arg imu_freq)" />
+		<arg name="start_publish" value="$(arg imu_start_publish)" />
 	</include>
-	<include file="$(find jethexa_peripherals)/launch/camera.launch"></include>	
+	<include file="$(find jethexa_peripherals)/launch/camera.launch" if="$(arg cam_enable)"></include>
 </launch>

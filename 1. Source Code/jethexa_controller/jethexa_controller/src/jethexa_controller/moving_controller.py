@@ -1,7 +1,7 @@
 import math
 import numpy as np
 import kinematics
-import rospy
+from jethexa_controller.constants import CONTROL_LOOP_PERIOD
 
 class MovingParams:
     def __init__(self, **kwargs):
@@ -28,7 +28,7 @@ class MovingParams:
 
 class CmdVelParams:
     def __init__(self, **kwargs):
-        self.gait=2,
+        self.gait = 2
         self.velocity_x = 0 
         self.velocity_y = 0 
         self.angular_z = 0
@@ -52,7 +52,7 @@ def MovingGenerator(params):
     part_index = 0
     sub_index = 0
 
-    sub_action_num = params.period / 6.0 / 0.02 # one step is divided into six strides. Compute how many sub-actions each part has
+    sub_action_num = params.period / 6.0 / CONTROL_LOOP_PERIOD # one step is divided into six strides. Compute how many sub-actions each part has
     sub_action_num = math.ceil(round(max(sub_action_num, 1), 3)) # there is one sub-action in one step at least
     height = params.height
     real_stride = params.stride * params.linear_factor

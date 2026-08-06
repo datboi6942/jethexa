@@ -4,6 +4,11 @@
 2_ROS2_ws/log/
 2_ROS2_ws/core.*
 
+# Root-level colcon artifacts (stale — workspace builds should be under 2_ROS2_ws/)
+build/
+install/
+log/
+
 # Python
 __pycache__/
 *.pyc

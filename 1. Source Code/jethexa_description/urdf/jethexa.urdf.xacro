@@ -24,7 +24,7 @@
     </xacro:jethexa>
 
     <xacro:jethexa_gazebo prefix="$(arg prefix)"></xacro:jethexa_gazebo>
-    <xacro:jethexa_gazeboo_transmission prefix="$(arg prefix)"> </xacro:jethexa_gazeboo_transmission>
+    <xacro:jethexa_gazebo_transmission prefix="$(arg prefix)"> </xacro:jethexa_gazebo_transmission>
 
     <!-- <xacro:jethexa_ros2_control name="jethexa" prefix="$(arg prefix)" /> -->
 

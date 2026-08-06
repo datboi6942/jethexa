@@ -232,7 +232,7 @@ class JetHexa:
 
     def set_leg_position(self, leg_id, position, duration, pseudo=False, update_pose=False):
         joints = kinematics.set_leg_position(leg_id, position)
-        joints_id_radians = zip([(leg_id - 1) * 3 + i + 1 for i, s in enumerate(joints)], joints)
+        joints_id_radians = zip([(6 - leg_id) * 3 + i + 1 for i, s in enumerate(joints)], joints)
         if not pseudo:
             for joint_id, rad in joints_id_radians:
                 new_joints_state = x_joint_control.set_joint(joint_id, rad, duration, self.joints_state)
@@ -254,7 +254,7 @@ class JetHexa:
 
     def set_pose_base(self, new_pose, duration, pseudo=False, update_pose=False):
         joints = [kinematics.set_leg_position(i + 1, position) for i, position in enumerate(new_pose)]
-        joints = list(itertools.chain.from_iterable(joints))
+        joints = list(itertools.chain.from_iterable(joints[::-1]))
         joints_data = [[j, r, duration] for j, r in zip(list(range(1, 19)), joints)]
         if not pseudo:
             self.joints_state = x_joint_control.set_multi_joints(joints_data, self.joints_state)
